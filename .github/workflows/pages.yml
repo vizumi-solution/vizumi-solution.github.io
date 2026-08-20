@@ -1,0 +1,53 @@
+name: store-site-pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  repository_dispatch:
+    types: [af-legal-synced]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require .nojekyll
+        run: test -f .nojekyll || (echo "missing .nojekyll" && exit 1)
+      - name: HTML pages under apps/ must have index.html
+        run: |
+          set -euo pipefail
+          if [ ! -d apps ]; then
+            echo "chưa có apps/ — OK lần bootstrap trống"
+            exit 0
+          fi
+          find apps -type d -mindepth 2 -maxdepth 2 | while read -r d; do
+            test -f "$d/index.html" || { echo "thiếu $d/index.html"; exit 1; }
+          done
+          echo "validate OK"
+
+  # Optional: nếu repo bật GitHub Pages "GitHub Actions" thay vì branch deploy,
+  # bỏ comment job deploy dưới. Mặc định AF/plan dùng deploy-from-branch main.
+  # deploy:
+  #   needs: validate
+  #   environment:
+  #     name: github-pages
+  #     url: ${{ steps.deployment.outputs.page_url }}
+  #   runs-on: ubuntu-latest
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #     - uses: actions/configure-pages@v5
+  #     - uses: actions/upload-pages-artifact@v3
+  #       with:
+  #         path: .
+  #     - id: deployment
+  #       uses: actions/deploy-pages@v4
